@@ -29,7 +29,12 @@ extension Locomotion {
     /// turf. It is a tenth of a millimetre in practice, but the contract "groundY is
     /// the surface under this body" is worth having exactly rather than nearly.
     public func resolveCollisions(_ dt: Double, list: [LocoPlayer]? = nil) {
-        let list = list ?? players
+        // Sequential impulses and RNG draws need a stable pair order.
+        var list = list ?? players
+        for i in list.indices.dropFirst() where list[i - 1].id > list[i].id {
+            list.sort { $0.id < $1.id }
+            break
+        }
         if separate { applySeparation(list, dt) }
         resolveContacts(dt, list)
         reseat(list)
@@ -119,9 +124,9 @@ extension Locomotion {
                     // the stream position matters: the draw happens here, before the
                     // foul draw in `contactReaction`.
                     let ang = rng.next() * Double.pi * 2
-                    dx = simCos(ang)
-                    dz = simSin(ang)
                     dist = 1e-4
+                    dx = simCos(ang) * dist
+                    dz = simSin(ang) * dist
                 }
                 let nx = dx / dist
                 let nz = dz / dist

@@ -45,10 +45,8 @@ import Foundation
 ///        its remaining overlap per step and never faster than SEP_RATE, so the
 ///        approach is monotone and cannot overshoot into a reversal.
 ///
-/// 3. IT MUST BE DETERMINISTIC. No RNG anywhere — the degenerate cases (exactly
-///    coincident bodies, a perfectly head-on approach) break their ties on
-///    player id, which is stable for the life of the match. The capture rig
-///    depends on this.
+/// 3. IT MUST BE DETERMINISTIC. Relative command sets the passing side.
+///    Stable player ids break ties at coincident positions.
 ///
 /// 4. IT MUST BE CHEAP. All-pairs over 14 bodies is 91 tests at 120 Hz. A
 ///    spatial hash would cost more to maintain than the tests it saves.
@@ -175,9 +173,8 @@ public func compliance(_ p: LocoPlayer) -> Double {
 ///
 /// If nothing is left (a dead-on collision course, or one body directly behind
 /// the other in the same lane) there is no lateral component to preserve, so we
-/// pick one: the perpendicular of the approach axis, with the side chosen by
-/// player id. Id order never changes during a match, so the pair always passes
-/// on the same side and can never flicker between them.
+/// rotate the relative command a quarter turn. Swapping the players must
+/// negate this axis because the pair receives opposite corrections.
 private func pairAxis(_ a: LocoPlayer, _ b: LocoPlayer, nx: Double, nz: Double) -> Vec2d {
     var cx = a.cmd.x - b.cmd.x
     var cz = a.cmd.z - b.cmd.z
@@ -193,8 +190,7 @@ private func pairAxis(_ a: LocoPlayer, _ b: LocoPlayer, nx: Double, nz: Double) 
     if pl >= LATERAL_MIN { return Vec2d(px / pl, pz / pl) }
 
     // Head-on, or one directly astern of the other: choose a side and hold it.
-    let s: Double = a.id < b.id ? 1 : -1
-    return Vec2d(cz * s, -cx * s)
+    return Vec2d(cz, -cx)
 }
 
 // MARK: - solve
@@ -256,10 +252,12 @@ public func accumulateSeparation(
                 // Exactly coincident. Break the tie on ids so the pair always parts
                 // along the same axis — a seeded angle here would be deterministic
                 // too, but not *stable*, and an unstable axis is a shudder.
-                let k = Double((a.id * 31 + b.id) % 16) * (Double.pi / 8)
-                sx = simCos(k)
-                sz = simSin(k)
+                let lo = Swift.min(a.id, b.id), hi = Swift.max(a.id, b.id)
+                let k = Double((lo * 31 + hi) % 16) * (Double.pi / 8)
                 dist = 1e-4
+                let scale = a.id < b.id ? dist : -dist
+                sx = simCos(k) * scale
+                sz = simSin(k) * scale
             }
             let nx = sx / dist, nz = sz / dist
 
