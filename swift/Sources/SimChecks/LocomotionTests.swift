@@ -447,7 +447,7 @@ enum LocomotionTests {
     private static let modelLateralMin = 0.25
 
     private static func modelPairAxis(
-        cmdA: Vec2d, cmdB: Vec2d, nx: Double, nz: Double, idA: Int, idB: Int
+        cmdA: Vec2d, cmdB: Vec2d, nx: Double, nz: Double
     ) -> (Double, Double) {
         var cx = cmdA.x - cmdB.x
         var cz = cmdA.z - cmdB.z
@@ -460,8 +460,7 @@ enum LocomotionTests {
         let pz = nz - along * cz
         let pl = (px * px + pz * pz).squareRoot()
         if pl >= modelLateralMin { return (px / pl, pz / pl) }
-        let s: Double = idA < idB ? 1 : -1
-        return (cz * s, -cx * s)
+        return (cz, -cx)
     }
 
     private struct SepBody {
@@ -517,10 +516,12 @@ enum LocomotionTests {
 
                 var dist = d2.squareRoot()
                 if dist < 1e-4 {
-                    let k = Double((a.id * 31 + b.id) % 16) * (Double.pi / 8)
-                    sx = Foundation.cos(k)
-                    sz = Foundation.sin(k)
+                    let lo = Swift.min(a.id, b.id), hi = Swift.max(a.id, b.id)
+                    let k = Double((lo * 31 + hi) % 16) * (Double.pi / 8)
                     dist = 1e-4
+                    let scale = a.id < b.id ? dist : -dist
+                    sx = Foundation.cos(k) * scale
+                    sz = Foundation.sin(k) * scale
                 }
                 let nx = sx / dist, nz = sz / dist
                 let pen = soft - dist - SEP_DEADBAND
@@ -533,7 +534,7 @@ enum LocomotionTests {
                 let amount = Swift.min(step * w, pen * 0.5)
                 if amount <= 1e-7 { continue }
 
-                let L = modelPairAxis(cmdA: a.cmd, cmdB: b.cmd, nx: nx, nz: nz, idA: a.id, idB: b.id)
+                let L = modelPairAxis(cmdA: a.cmd, cmdB: b.cmd, nx: nx, nz: nz)
                 let fa = wa / wsum, fb = wb / wsum
                 outX[i] -= L.0 * amount * fa
                 outZ[i] -= L.1 * amount * fa

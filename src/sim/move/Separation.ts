@@ -47,10 +47,8 @@ import { clamp01 } from './Attributes.ts';
  *        its remaining overlap per step and never faster than SEP_RATE, so the
  *        approach is monotone and cannot overshoot into a reversal.
  *
- * 3. IT MUST BE DETERMINISTIC. No RNG anywhere — the degenerate cases (exactly
- *    coincident bodies, a perfectly head-on approach) break their ties on
- *    player id, which is stable for the life of the match. The capture rig
- *    depends on this.
+ * 3. IT MUST BE DETERMINISTIC. Relative command sets the passing side.
+ *    Stable player ids break ties at coincident positions.
  *
  * 4. IT MUST BE CHEAP. All-pairs over 14 bodies is 91 tests at 120 Hz. A
  *    spatial hash would cost more to maintain than the tests it saves.
@@ -176,9 +174,8 @@ export function compliance(p: LocoPlayer): number {
  *
  * If nothing is left (a dead-on collision course, or one body directly behind
  * the other in the same lane) there is no lateral component to preserve, so we
- * pick one: the perpendicular of the approach axis, with the side chosen by
- * player id. Id order never changes during a match, so the pair always passes
- * on the same side and can never flicker between them.
+ * rotate the relative command a quarter turn. Swapping the players must
+ * negate this axis because the pair receives opposite corrections.
  *
  * Writes into `out` and returns it.
  */
@@ -198,9 +195,8 @@ function pairAxis(
   if (pl >= LATERAL_MIN) { out.x = px / pl; out.z = pz / pl; return out; }
 
   // Head-on, or one directly astern of the other: choose a side and hold it.
-  const s = a.id < b.id ? 1 : -1;
-  out.x = cz * s;
-  out.z = -cx * s;
+  out.x = cz;
+  out.z = -cx;
   return out;
 }
 
@@ -248,7 +244,7 @@ export function accumulateSeparation(
       let sx = b.pos.x - a.pos.x;
       let sz = b.pos.z - a.pos.z;
       const soft = soften[i] + soften[j];
-      let d2 = sx * sx + sz * sz;
+      const d2 = sx * sx + sz * sz;
       if (d2 >= soft * soft) continue;
 
       let dist = Math.sqrt(d2);
@@ -256,10 +252,10 @@ export function accumulateSeparation(
         // Exactly coincident. Break the tie on ids so the pair always parts
         // along the same axis — a seeded angle here would be deterministic
         // too, but not *stable*, and an unstable axis is a shudder.
-        const k = ((a.id * 31 + b.id) % 16) * (Math.PI / 8);
-        sx = Math.cos(k); sz = Math.sin(k);
+        const k = ((Math.min(a.id, b.id) * 31 + Math.max(a.id, b.id)) % 16) * (Math.PI / 8);
         dist = 1e-4;
-        d2 = dist * dist;
+        const scale = a.id < b.id ? dist : -dist;
+        sx = Math.cos(k) * scale; sz = Math.sin(k) * scale;
       }
       const nx = sx / dist, nz = sz / dist;
 

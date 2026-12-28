@@ -4,7 +4,7 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "npm run reference:gate && npm run reference:check && npm run reference:check:tools && npm run reference:imports && npm run reference:goldens:test",
+    "test": "npm run reference:gate && npm run reference:check && npm run reference:check:tools && npm run reference:imports && npm run reference:goldens:test && node --experimental-strip-types --test tools/test-contact-order.mjs",
     "reference:gate": "node tools/gate.mjs",
     "reference:check": "tsc --noEmit",
     "reference:check:tools": "tsc --noEmit --project tsconfig.tools.json",

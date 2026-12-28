@@ -1214,6 +1214,13 @@ export class Locomotion implements System {
    * surface under this body" is worth having exactly rather than nearly.
    */
   resolveCollisions(dt: number, list: LocoPlayer[] = this.players): void {
+    // Sequential impulses and RNG draws need a stable pair order. Keep roster indices intact.
+    for (let i = 1; i < list.length; i++) {
+      if (list[i - 1].id > list[i].id) {
+        list = list.slice().sort((a, b) => a.id - b.id);
+        break;
+      }
+    }
     if (this.separate) this.applySeparation(list, dt);
     this.resolveContacts(dt, list);
     this.reseat(list);
@@ -1299,7 +1306,8 @@ export class Locomotion implements System {
         if (dist < 1e-4) {
           // Perfectly coincident — pick a deterministic axis.
           const ang = this.rng.next() * Math.PI * 2;
-          dx = Math.cos(ang); dz = Math.sin(ang); dist = 1e-4;
+          dist = 1e-4;
+          dx = Math.cos(ang) * dist; dz = Math.sin(ang) * dist;
         }
         const nx = dx / dist, nz = dz / dist;
         const pen = rsum - dist;
