@@ -3062,6 +3062,25 @@ enum LocomotionTests {
         Check.ok(
             jogRate < rate - 0.5, "jog cadence below sprint cadence")
 
+        let support = Locomotion().create(CreateOpts(id: 10))
+        func plant(_ sign: Double) -> PlantResult {
+            plantForCut(support, speed: 4, velX: 0, velZ: 4, turnSign: sign,
+                        groundY: { $0 + $1 })
+        }
+        support.foot.contact = false
+        _ = plant(-1)
+        let anchor = support.foot.pos
+        support.pos.z += 0.4
+        let held = plant(-1)
+        Check.ok(support.foot.pos == anchor && Vec3d(held.x, held.y, held.z) == anchor,
+                 "loaded outside foot stays anchored through a cut")
+        support.foot.contact = false
+        _ = plant(-1)
+        Check.ok(support.foot.pos != anchor, "released foot can plant again")
+        let right = support.foot.pos
+        _ = plant(1)
+        Check.ok(support.foot.pos.x != right.x, "switching outside feet creates a new plant")
+
         // A hard cut emits a hard plant on the outside foot, at a
         // body-plausible offset — travelling +Z and cutting to +X turns left,
         // so the planting (outside) foot is the right.
