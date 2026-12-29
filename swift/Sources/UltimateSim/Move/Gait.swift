@@ -131,18 +131,21 @@ public func plantForCut(
     var out = PlantResult()
     var f = p.foot
     let foot: Foot = turnSign >= 0 ? .left : .right // outside foot
-    let inv = 1 / Swift.max(1e-6, speed)
-    let dx = velX * inv
-    let dz = velZ * inv
-    // Perpendicular to travel, on the OUTSIDE of the turn: turning right (+1)
-    // the outside is the player's left, which is -right = (dz, -dx).
-    let ox = dz * turnSign
-    let oz = -dx * turnSign
+    if !f.contact || f.planted != foot {
+        let inv = 1 / Swift.max(1e-6, speed)
+        let dx = velX * inv
+        let dz = velZ * inv
+        // Perpendicular to travel, on the OUTSIDE of the turn: turning right (+1)
+        // the outside is the player's left, which is -right = (dz, -dx).
+        let ox = dz * turnSign
+        let oz = -dx * turnSign
 
-    let ahead = clamp(0.16 + 0.045 * speed, 0.16, 0.62)
-    let px = p.pos.x + dx * ahead + ox * 0.26
-    let pz = p.pos.z + dz * ahead + oz * 0.26
-    let py = groundY(px, pz)
+        let ahead = clamp(0.16 + 0.045 * speed, 0.16, 0.62)
+        let px = p.pos.x + dx * ahead + ox * 0.26
+        let pz = p.pos.z + dz * ahead + oz * 0.26
+        let py = groundY(px, pz)
+        f.pos = Vec3d(px, py, pz)
+    }
 
     f.planted = foot
     f.hard = true
@@ -150,14 +153,13 @@ public func plantForCut(
     f.speed = speed
     f.contact = true
     f.phase = 0
-    f.pos = Vec3d(px, py, pz)
     p.foot = f
 
     out.planted = true
     out.foot = foot
-    out.x = px
-    out.y = py
-    out.z = pz
+    out.x = f.pos.x
+    out.y = f.pos.y
+    out.z = f.pos.z
     out.speed = speed
     return out
 }

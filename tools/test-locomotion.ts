@@ -7,6 +7,7 @@
  * DOM, no randomness beyond the seeded Rng.
  */
 import * as THREE from 'three';
+import { plantForCut } from '../src/sim/move/Gait.ts';
 import { Rng } from '../src/core/Ctx.ts';
 import { Locomotion, fromAIAttributes, type AthleteLike } from '../src/sim/Locomotion.ts';
 import type { DesiredMove, LocoPlayer } from '../src/sim/move/Types.ts';
@@ -304,6 +305,24 @@ function testFootPlants(): void {
   const jogRate = e2.filter((e) => e.evt === 'player:footstep').length / 3;
   console.log(`   jog at ${fmt(spd(q))} m/s -> ${fmt(jogRate)} steps/s`);
   ok('jog cadence below sprint cadence', jogRate < rate - 0.5, `${fmt(jogRate)} vs ${fmt(rate)}`);
+
+  const support = new Locomotion().create({ id: 10 });
+  const slope = (x: number, z: number) => x + z;
+  const plant = (sign: number) => plantForCut(support, 4, 0, 4, sign, slope);
+  support.foot.contact = false;
+  plant(-1);
+  const anchor = support.foot.pos.clone();
+  support.pos.z += 0.4;
+  const held = plant(-1);
+  ok('loaded outside foot stays anchored through a cut',
+    support.foot.pos.equals(anchor) && anchor.equals(new THREE.Vector3(held.x, held.y, held.z)),
+    'state and event agree on terrain');
+  support.foot.contact = false;
+  plant(-1);
+  ok('released foot can plant again', !support.foot.pos.equals(anchor), 'same side');
+  const right = support.foot.pos.clone();
+  plant(1);
+  ok('switching outside feet creates a new plant', support.foot.pos.x !== right.x, 'other side');
 
   // The plant point is where a cut pivots from.
   const { loco: l3, events: e3 } = makeLoco();

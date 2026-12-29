@@ -124,17 +124,20 @@ export function plantForCut(
 ): PlantResult {
   const f = p.foot;
   const foot: 'L' | 'R' = turnSign >= 0 ? 'L' : 'R'; // outside foot
-  const inv = 1 / Math.max(1e-6, speed);
-  const dx = velX * inv;
-  const dz = velZ * inv;
-  // Perpendicular to travel, on the OUTSIDE of the turn: turning right (+1)
-  // the outside is the player's left, which is -right = (dz, -dx).
-  const ox = dz * turnSign;
-  const oz = -dx * turnSign;
+  if (!f.contact || f.planted !== foot) {
+    const inv = 1 / Math.max(1e-6, speed);
+    const dx = velX * inv;
+    const dz = velZ * inv;
+    // Perpendicular to travel, on the OUTSIDE of the turn: turning right (+1)
+    // the outside is the player's left, which is -right = (dz, -dx).
+    const ox = dz * turnSign;
+    const oz = -dx * turnSign;
 
-  const ahead = clamp(0.16 + 0.045 * speed, 0.16, 0.62);
-  const px = p.pos.x + dx * ahead + ox * 0.26;
-  const pz = p.pos.z + dz * ahead + oz * 0.26;
+    const ahead = clamp(0.16 + 0.045 * speed, 0.16, 0.62);
+    const px = p.pos.x + dx * ahead + ox * 0.26;
+    const pz = p.pos.z + dz * ahead + oz * 0.26;
+    f.pos.set(px, groundY(px, pz), pz);
+  }
 
   f.planted = foot;
   f.hard = true;
@@ -142,13 +145,12 @@ export function plantForCut(
   f.speed = speed;
   f.contact = true;
   f.phase = 0;
-  f.pos.set(px, groundY(px, pz), pz);
 
   OUT.planted = true;
   OUT.foot = foot;
-  OUT.x = px;
+  OUT.x = f.pos.x;
   OUT.y = f.pos.y;
-  OUT.z = pz;
+  OUT.z = f.pos.z;
   OUT.speed = speed;
   return OUT;
 }
