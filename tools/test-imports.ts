@@ -25,10 +25,11 @@
  */
 
 import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { join, relative } from 'node:path';
 
 const QUIET = process.argv.includes('--quiet');
-const ROOT = new URL('..', import.meta.url).pathname;
+const ROOT = fileURLToPath(new URL('..', import.meta.url));
 
 let pass = 0;
 let fail = 0;
